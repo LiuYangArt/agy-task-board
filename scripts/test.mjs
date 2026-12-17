@@ -15,6 +15,7 @@ import {
   renameColumn,
   saveBoardFile,
   serializeBoardMarkdown,
+  sortColumnByPriority,
   toggleSubtask,
   toggleTaskDone,
   upsertTask,
@@ -115,7 +116,18 @@ next_id: 4
   deleteTask(parsed, 'T-4');
   assert.ok(!parsed.columns.some((c) => c.tasks.some((t) => t.id === 'T-4')));
 
-  console.log('✓ Unit tests passed (markdown parser, serializer, mutations)');
+  // 4. Default priority p2 + sortColumnByPriority stability
+  const defPrioTask = upsertTask(parsed, { title: '默认中优先级任务', column: 'Todo' });
+  assert.equal(defPrioTask.task.priority, 'p2');
+  const p3Task = upsertTask(parsed, { title: '低优任务', column: 'Todo', priority: 'p3' });
+  const p0Task = upsertTask(parsed, { title: '紧急任务', column: 'Todo', priority: 'p0' });
+  sortColumnByPriority(parsed, { columnId: 'Todo' });
+  const todoPrios = parsed.columns[1].tasks.map((t) => t.priority);
+  assert.deepEqual(todoPrios, ['p0', 'p1', 'p2', 'p3']);
+  assert.equal(parsed.columns[1].tasks[0].id, p0Task.task.id);
+  assert.equal(parsed.columns[1].tasks[3].id, p3Task.task.id);
+
+  console.log('✓ Unit tests passed (markdown parser, serializer, mutations, priority sort)');
 }
 
 async function runMcpEndToEndTest() {

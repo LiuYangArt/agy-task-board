@@ -745,6 +745,33 @@ button:disabled {
   border-top: 1px solid var(--tb-border-2);
 }
 
+.tb-prio-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tb-prio-opt {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--tb-bg-3);
+  color: var(--tb-fg-3);
+  text-transform: uppercase;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.tb-prio-opt:hover {
+  color: var(--tb-fg);
+}
+
+.tb-prio-opt.is-selected.opt-p0 { background: var(--tb-p0-bg); color: var(--tb-p0); border-color: color-mix(in srgb, var(--tb-p0) 40%, transparent); }
+.tb-prio-opt.is-selected.opt-p1 { background: var(--tb-p1-bg); color: var(--tb-p1); border-color: color-mix(in srgb, var(--tb-p1) 40%, transparent); }
+.tb-prio-opt.is-selected.opt-p2 { background: var(--tb-p2-bg); color: var(--tb-p2); border-color: color-mix(in srgb, var(--tb-p2) 40%, transparent); }
+.tb-prio-opt.is-selected.opt-p3 { background: var(--tb-p3-bg); color: var(--tb-p3); border-color: color-mix(in srgb, var(--tb-p3) 40%, transparent); }
+
 /* ==================== TASK CARD ==================== */
 .tb-card {
   position: relative;
@@ -814,6 +841,13 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.tb-prio-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .tb-prio {
   font-size: 10px;
   font-weight: 700;
@@ -822,12 +856,43 @@ button:disabled {
   text-transform: uppercase;
   letter-spacing: 0.02em;
   flex-shrink: 0;
+  border: 1px solid transparent;
+  transition: filter 0.1s, border-color 0.1s;
+}
+
+.tb-prio:hover {
+  filter: brightness(1.08);
+  border-color: currentColor;
 }
 
 .tb-prio-p0 { background: var(--tb-p0-bg); color: var(--tb-p0); }
 .tb-prio-p1 { background: var(--tb-p1-bg); color: var(--tb-p1); }
 .tb-prio-p2 { background: var(--tb-p2-bg); color: var(--tb-p2); }
 .tb-prio-p3 { background: var(--tb-p3-bg); color: var(--tb-p3); }
+.tb-prio-none {
+  background: transparent;
+  color: var(--tb-fg-3);
+  border-color: var(--tb-border-2);
+  opacity: 0.65;
+}
+.tb-card:hover .tb-prio-none {
+  opacity: 1;
+}
+
+.tb-prio-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 7px;
+  background: var(--tb-card);
+  border: 1px solid var(--tb-border);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
 
 .tb-card-actions {
   margin-left: auto;

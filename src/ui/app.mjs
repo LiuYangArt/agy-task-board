@@ -24,6 +24,7 @@ const ICONS = {
   caret: '<svg viewBox="0 0 16 16"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>',
   check: '<svg viewBox="0 0 16 16"><path d="M3.2 8.4 6.5 11.8 12.8 4.6"/></svg>',
   link: '<svg viewBox="0 0 16 16"><path d="M6.5 9.5 9.5 6.5"/><path d="M7.2 4.5 8.8 2.9a2.8 2.8 0 0 1 4 4l-1.6 1.6"/><path d="M8.8 11.5 7.2 13.1a2.8 2.8 0 0 1-4-4l1.6-1.6"/></svg>',
+  sort: '<svg viewBox="0 0 16 16"><path d="M3 4.2h6.5M3 8h4.5M3 11.8h2.8"/><path d="M11.8 3.5v9"/><path d="M9.8 10.3 11.8 12.5 13.8 10.3"/></svg>',
   more: '<svg viewBox="0 0 16 16"><circle cx="4" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12" cy="8" r="1"/></svg>',
 };
 
@@ -48,6 +49,8 @@ const state = {
   priorityFilter: '',
   tagFilter: '',
   quickAddColId: '',
+  quickAddPriority: 'p2',
+  prioMenuTaskId: '',
   expandedSubtasks: new Set(),
   collapsedCols: new Set(),
 
@@ -369,7 +372,7 @@ function openTaskDialog({ mode = 'create', colId = '', task = null } = {}) {
     id: task?.id || '',
     title: task?.title || '',
     column: colId || defaultCol,
-    priority: task?.priority || '',
+    priority: mode === 'create' ? (task?.priority ?? 'p2') : (task?.priority || ''),
     tagsText: (task?.tags || []).join(', '),
     due: task?.due || '',
     note: task?.note || '',
@@ -844,7 +847,27 @@ function renderTaskCard(task, col, colIdx, allCols) {
           title="${task.done ? '标记为未完成' : '标记为完成'}"
         />
         <span class="tb-task-id">${esc(task.id)}</span>
-        ${task.priority ? `<span class="tb-prio tb-prio-${esc(task.priority)}">${esc(task.priority)}</span>` : ''}
+        <span class="tb-prio-wrap">
+          <button
+            type="button"
+            class="tb-prio ${task.priority ? `tb-prio-${esc(task.priority)}` : 'tb-prio-none'}"
+            data-open-prio-menu="${esc(task.id)}"
+            title="点击切换优先级"
+          >${task.priority ? esc(task.priority) : 'P-'}</button>
+          ${
+            state.prioMenuTaskId === task.id
+              ? `<div class="tb-prio-menu" role="menu">
+                  ${['p0', 'p1', 'p2', 'p3']
+                    .map(
+                      (p) =>
+                        `<button type="button" class="tb-prio-opt opt-${p}${task.priority === p ? ' is-selected' : ''}" data-set-task-prio="${esc(task.id)}" data-prio-val="${p}">${p.toUpperCase()}</button>`,
+                    )
+                    .join('')}
+                  <button type="button" class="tb-prio-opt" data-set-task-prio="${esc(task.id)}" data-prio-val="" title="清除优先级">×</button>
+                </div>`
+              : ''
+          }
+        </span>
         <div class="tb-card-actions">
           ${
             state.hostCaps.message
@@ -907,16 +930,24 @@ function renderTaskCard(task, col, colIdx, allCols) {
 
 function renderQuickAdd(colId) {
   if (state.quickAddColId !== colId) return '';
+  const curPrio = state.quickAddPriority || 'p2';
   return `
     <article class="tb-draft-card" id="tb-draft-card">
       <textarea
         id="tb-quick-add-input"
         data-quick-col="${esc(colId)}"
         rows="2"
-        placeholder="输入任务标题，回车创建（支持 #p1 #标签）..."
+        placeholder="输入任务标题，回车创建（Shift+Enter 写说明）..."
       ></textarea>
       <div class="tb-draft-card-foot">
-        <span class="tb-field-hint">Enter 创建 · Esc 取消</span>
+        <div class="tb-prio-picker" role="group" aria-label="选择优先级">
+          ${['p0', 'p1', 'p2', 'p3']
+            .map(
+              (p) =>
+                `<button type="button" class="tb-prio-opt opt-${p}${curPrio === p ? ' is-selected' : ''}" data-quick-prio="${p}" title="设为 ${p.toUpperCase()}">${p.toUpperCase()}</button>`,
+            )
+            .join('')}
+        </div>
         <div style="display:flex;gap:4px;">
           <button type="button" class="tb-btn" style="height:23px;padding:0 7px;font-size:11px;" data-cancel-quick>取消</button>
           <button type="button" class="tb-btn tb-btn-primary" style="height:23px;padding:0 8px;font-size:11px;" data-submit-quick="${esc(colId)}">添加</button>
@@ -979,6 +1010,7 @@ function renderBoardContent() {
                     <span class="tb-col-name">${esc(col.name)}</span>
                     <span class="tb-col-count">${tasks.length}</span>
                   </button>
+                  <button type="button" class="tb-icon-btn" data-sort-col="${esc(col.id)}" title="按优先级排序 (P0→P3)" ${col.tasks.length < 2 ? 'disabled' : ''}>${ICONS.sort}</button>
                   <button type="button" class="tb-icon-btn" data-open-quick="${esc(col.id)}" title="快速添加任务">${ICONS.plus}</button>
                   <button type="button" class="tb-icon-btn" data-manage-col="${esc(col.id)}" title="管理列">${ICONS.more}</button>
                 </div>
@@ -1007,6 +1039,7 @@ function renderBoardContent() {
                 <span class="tb-col-dot ${getColumnDotClass(col)}"></span>
                 <span class="tb-col-name" title="${esc(col.name)}">${esc(col.name)}</span>
                 <span class="tb-col-count">${tasks.length}</span>
+                <button type="button" class="tb-icon-btn" data-sort-col="${esc(col.id)}" title="按优先级排序 (P0→P3)" ${col.tasks.length < 2 ? 'disabled' : ''}>${ICONS.sort}</button>
                 <button type="button" class="tb-icon-btn" data-open-quick="${esc(col.id)}" title="在此列快速添加任务">${ICONS.plus}</button>
                 <button type="button" class="tb-icon-btn" data-manage-col="${esc(col.id)}" title="管理列">${ICONS.more}</button>
               </div>
@@ -1154,13 +1187,13 @@ async function submitQuickAdd(colId, { nextQuickAddColId = '' } = {}) {
   const note = lines.slice(1).join('\n').trim();
 
   // Parse inline #p0..#p3 and #tags convenience in quick-add first line
-  let priority = '';
+  let inlinePriority = '';
   const tags = [];
   const words = [];
   for (const tok of firstLine.split(/\s+/)) {
     const pm = tok.match(/^#(p[0-3])$/i);
-    if (pm && !priority) {
-      priority = pm[1].toLowerCase();
+    if (pm && !inlinePriority) {
+      inlinePriority = pm[1].toLowerCase();
       continue;
     }
     const tm = tok.match(/^#([\p{L}\p{N}_/-]+)$/u);
@@ -1170,8 +1203,10 @@ async function submitQuickAdd(colId, { nextQuickAddColId = '' } = {}) {
     }
     words.push(tok);
   }
+  const priority = inlinePriority || state.quickAddPriority || 'p2';
   const title = words.join(' ').trim() || firstLine;
   state.quickAddColId = nextQuickAddColId;
+  state.quickAddPriority = 'p2';
   await mutateBoard('upsert_task', { title, column: colId, priority, tags, note }, '已添加任务');
 }
 
@@ -1231,6 +1266,13 @@ function bindEvents(shell) {
     });
   });
 
+  shell.querySelectorAll('[data-sort-col]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const columnId = btn.getAttribute('data-sort-col');
+      mutateBoard('sort_column', { columnId }, '已按优先级排序 (P0→P3)');
+    });
+  });
+
   shell.querySelectorAll('[data-open-quick]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const colId = btn.getAttribute('data-open-quick');
@@ -1248,7 +1290,39 @@ function bindEvents(shell) {
         }
       }
       state.quickAddColId = colId;
+      state.quickAddPriority = 'p2';
       render();
+    });
+  });
+
+  shell.querySelectorAll('[data-quick-prio]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const p = btn.getAttribute('data-quick-prio') || 'p2';
+      state.quickAddPriority = p;
+      shell.querySelectorAll('[data-quick-prio]').forEach((el) => {
+        el.classList.toggle('is-selected', el.getAttribute('data-quick-prio') === p);
+      });
+      document.getElementById('tb-quick-add-input')?.focus();
+    });
+  });
+
+  shell.querySelectorAll('[data-open-prio-menu]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-open-prio-menu');
+      state.prioMenuTaskId = state.prioMenuTaskId === id ? '' : id;
+      render();
+    });
+  });
+
+  shell.querySelectorAll('[data-set-task-prio]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-set-task-prio');
+      const priority = btn.getAttribute('data-prio-val') ?? '';
+      state.prioMenuTaskId = '';
+      mutateBoard('upsert_task', { id, priority });
     });
   });
 
@@ -1460,7 +1534,19 @@ window.addEventListener('resize', () => {
   }
 });
 
+window.addEventListener('click', (e) => {
+  if (state.prioMenuTaskId && !e.target.closest('.tb-prio-wrap')) {
+    state.prioMenuTaskId = '';
+    render();
+  }
+});
+
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.prioMenuTaskId) {
+    state.prioMenuTaskId = '';
+    render();
+    return;
+  }
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (document.querySelector('dialog[open]')) return;

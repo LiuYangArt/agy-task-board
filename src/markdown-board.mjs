@@ -5,6 +5,14 @@ import path from 'node:path';
 export const DEFAULT_COLUMNS = ['Backlog', 'Todo', 'In Progress', 'Done'];
 export const DEFAULT_REL_PATH = '.agents/TASKS.md';
 export const VALID_PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
+export const DEFAULT_PRIORITY = 'p2';
+
+const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3 };
+
+export function priorityRank(p) {
+  const key = String(p || '').toLowerCase();
+  return key in PRIORITY_RANK ? PRIORITY_RANK[key] : 99;
+}
 
 const DONE_COL_RE = /^(done|completed|finished|closed|archived|已完成|完成|已关闭)$/i;
 const TASK_LINE_RE = /^-\s+\[([ xX])\]\s+(.+)$/;
@@ -675,7 +683,8 @@ export function upsertTask(board, input) {
   const newId = `T-${nextNum}`;
   board.nextId = nextNum + 1;
 
-  const p = String(input.priority || '').trim().toLowerCase();
+  const rawPrio = input.priority === undefined ? DEFAULT_PRIORITY : String(input.priority || '').trim().toLowerCase();
+  const p = VALID_PRIORITIES.includes(rawPrio) ? rawPrio : '';
   const d = String(input.due || '').trim();
   const note = String(input.note || '').replace(/\r\n/g, '\n').trim();
   const subtasks = sanitizeSubtasks(input.subtasks);
@@ -684,7 +693,7 @@ export function upsertTask(board, input) {
     id: newId,
     title,
     done: input.done !== undefined ? Boolean(input.done) : targetCol.isDone,
-    priority: VALID_PRIORITIES.includes(p) ? p : '',
+    priority: p,
     tags: sanitizeTags(input.tags),
     due: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '',
     note,
@@ -811,7 +820,23 @@ export function deleteColumn(board, { columnId, moveTasksTo }) {
   return col;
 }
 
-export function formatBoardSummaryForModel(board, { filePath, includeDone = true, column, tag, priority, query } = {}) {
+export function sortColumnByPriority(board, { columnId }) {
+  const col = findColumn(board, columnId);
+  if (!col) throw new Error(`Column not found: ${columnId}`);
+  col.tasks = col.tasks
+    .map((task, idx) => ({ task, idx }))
+    .sort((a, b) => {
+      const diff = priorityRank(a.task.priority) - priorityRank(b.task.priority);
+      return diff !== 0 ? diff : a.idx - b.idx;
+    })
+    .map((x) => x.task);
+  return col;
+}
+
+export function formatBoardSummaryForModel(
+  board,
+  { filePath, includeDone = true, column, tag, priority, query, sortByPriority = false } = {},
+) {
   const lines = [];
   lines.push(`Board: ${board.title} (${filePath})`);
 
@@ -828,7 +853,7 @@ export function formatBoardSummaryForModel(board, { filePath, includeDone = true
       continue;
     }
 
-    const filtered = col.tasks.filter((t) => {
+    let filtered = col.tasks.filter((t) => {
       if (prioFilter && t.priority !== prioFilter) return false;
       if (tagFilter && !t.tags.some((x) => x.toLowerCase() === tagFilter)) return false;
       if (qFilter) {
@@ -837,6 +862,16 @@ export function formatBoardSummaryForModel(board, { filePath, includeDone = true
       }
       return true;
     });
+
+    if (sortByPriority && filtered.length > 1) {
+      filtered = filtered
+        .map((task, idx) => ({ task, idx }))
+        .sort((a, b) => {
+          const diff = priorityRank(a.task.priority) - priorityRank(b.task.priority);
+          return diff !== 0 ? diff : a.idx - b.idx;
+        })
+        .map((x) => x.task);
+    }
 
     lines.push(`\n## ${col.name} (${filtered.length})`);
     if (filtered.length === 0) {

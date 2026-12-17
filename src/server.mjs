@@ -23,6 +23,7 @@ import {
   moveTask,
   renameColumn,
   saveBoardFile,
+  sortColumnByPriority,
   toggleSubtask,
   toggleTaskDone,
   upsertTask,
@@ -447,6 +448,10 @@ const TOOLS = [
           type: 'boolean',
           description: 'Whether to include completed/Done column tasks (default true).',
         },
+        sortByPriority: {
+          type: 'boolean',
+          description: 'When true, sort tasks within each column by priority (P0 -> P1 -> P2 -> P3 -> none).',
+        },
       },
       additionalProperties: false,
     },
@@ -467,7 +472,7 @@ const TOOLS = [
         priority: {
           type: 'string',
           enum: ['', 'p0', 'p1', 'p2', 'p3'],
-          description: 'Priority level: p0 (urgent), p1 (high), p2 (medium), p3 (low), or empty to clear.',
+          description: 'Priority level: p0 (urgent), p1 (high), p2 (medium, default for new tasks), p3 (low), or empty to clear.',
         },
         tags: {
           type: 'array',
@@ -620,6 +625,7 @@ const TOOLS = [
             'add_column',
             'rename_column',
             'delete_column',
+            'sort_column',
             'update_board_meta',
           ],
         },
@@ -734,6 +740,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         tag: args.tag,
         priority: args.priority,
         query: args.query,
+        sortByPriority: Boolean(args.sortByPriority),
       });
       return makeToolResponse(text, {
         ok: true,
@@ -901,6 +908,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
           break;
         case 'delete_column':
           deleteColumn(board, p);
+          break;
+        case 'sort_column':
+          sortColumnByPriority(board, p);
           break;
         case 'update_board_meta':
           if (p.title !== undefined && String(p.title).trim()) {

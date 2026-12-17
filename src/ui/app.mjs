@@ -1140,11 +1140,11 @@ function render() {
   }
 }
 
-async function submitQuickAdd(colId) {
+async function submitQuickAdd(colId, { nextQuickAddColId = '' } = {}) {
   const input = document.getElementById('tb-quick-add-input');
   const raw = input?.value?.trim() || '';
   if (!raw) {
-    state.quickAddColId = '';
+    state.quickAddColId = nextQuickAddColId;
     render();
     return;
   }
@@ -1171,7 +1171,7 @@ async function submitQuickAdd(colId) {
     words.push(tok);
   }
   const title = words.join(' ').trim() || firstLine;
-  state.quickAddColId = '';
+  state.quickAddColId = nextQuickAddColId;
   await mutateBoard('upsert_task', { title, column: colId, priority, tags, note }, '已添加任务');
 }
 
@@ -1232,10 +1232,22 @@ function bindEvents(shell) {
   });
 
   shell.querySelectorAll('[data-open-quick]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const colId = btn.getAttribute('data-open-quick');
       state.collapsedCols.delete(colId);
-      state.quickAddColId = state.quickAddColId === colId ? '' : colId;
+      if (state.quickAddColId) {
+        const curInput = document.getElementById('tb-quick-add-input');
+        const hasDraft = Boolean(curInput?.value?.trim());
+        if (hasDraft) {
+          await submitQuickAdd(state.quickAddColId, { nextQuickAddColId: colId });
+          return;
+        }
+        if (state.quickAddColId === colId) {
+          curInput?.focus();
+          return;
+        }
+      }
+      state.quickAddColId = colId;
       render();
     });
   });

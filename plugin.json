@@ -1,0 +1,18 @@
+{
+  "name": "task-board",
+  "displayName": "Task Board",
+  "version": "0.1.0",
+  "description": "Local Markdown Kanban task board stored right inside your project (.agents/TASKS.md) for clean Git/Lore syncing and seamless human-agent collaboration.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "LiuYangArt",
+    "url": "https://github.com/LiuYangArt"
+  },
+  "homepage": "https://github.com/LiuYangArt/agy-task-board",
+  "repository": "https://github.com/LiuYangArt/agy-task-board",
+  "suggestedPrompts": [
+    "打开当前项目的任务看板查看待办事项",
+    "读取任务看板里的 Todo 列表，挑一个最高优先级的任务开始做",
+    "把我们刚讨论的功能拆成几张任务卡写进项目看板"
+  ]
+}
